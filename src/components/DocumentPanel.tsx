@@ -59,8 +59,7 @@ interface DocumentPanelProps {
   onNearestChange: (box: RedactionBox | null, distance: number | null, clickedPoint: Coords | null) => void;
 }
 
-const SNAP_THRESHOLD = 0.01; // 1% of image dimension (for pulsing indicator)
-const SNAP_TRIGGER = 0.005; // 0.5% triggers the snap modal
+const SNAP_THRESHOLD = 0.008; // 0.8% - both pulsing AND snap trigger use this
 const SNAP_DEBOUNCE = 600; // ms delay before showing snap modal on keyboard
 const SMALL_STEP = 0.005; // 0.5% for single arrow key press
 const DOUBLE_TAP_WINDOW = 300; // ms to detect double-tap
@@ -229,18 +228,16 @@ export function DocumentPanel({
 
       if (nearbyBox) {
         setSnapIndicator(nearbyBox);
-        // Trigger snap modal when very close (with debounce for keyboard)
-        if (boxesOverlapOrClose(movedBox, nearbyBox, SNAP_TRIGGER)) {
-          pendingSnapRef.current = { movingBox: movedBox, targetBox: nearbyBox };
-          snapDebounceRef.current = window.setTimeout(() => {
-            if (pendingSnapRef.current) {
-              setSnapCandidate(pendingSnapRef.current);
-              pendingSnapRef.current = null;
-            }
-          }, SNAP_DEBOUNCE);
-          onUpdateBox(selectedBoxId, { x: newX, y: newY });
-          return;
-        }
+        // Trigger snap modal (with debounce for keyboard) - same threshold as pulsing
+        pendingSnapRef.current = { movingBox: movedBox, targetBox: nearbyBox };
+        snapDebounceRef.current = window.setTimeout(() => {
+          if (pendingSnapRef.current) {
+            setSnapCandidate(pendingSnapRef.current);
+            pendingSnapRef.current = null;
+          }
+        }, SNAP_DEBOUNCE);
+        onUpdateBox(selectedBoxId, { x: newX, y: newY });
+        return;
       } else {
         setSnapIndicator(null);
         pendingSnapRef.current = null;
@@ -468,7 +465,7 @@ export function DocumentPanel({
       const resizedBox = boxes.find(b => b.id === resizing.boxId);
       if (resizedBox && snapIndicator) {
         const nearbyBox = boxes.find(b => b.id === snapIndicator.id);
-        if (nearbyBox && boxesOverlapOrClose(resizedBox, nearbyBox, SNAP_TRIGGER)) {
+        if (nearbyBox && boxesOverlapOrClose(resizedBox, nearbyBox, SNAP_THRESHOLD)) {
           setSnapCandidate({ movingBox: resizedBox, targetBox: nearbyBox });
         }
       }
@@ -616,7 +613,7 @@ export function DocumentPanel({
     return boxes.map((box) => (
       <div
         key={box.id}
-        className={`redaction-box redaction-box--${box.sensitivity.toLowerCase()} ${box.id === selectedBoxId ? 'redaction-box--selected' : ''} ${snapIndicator?.id === box.id ? 'redaction-box--snap-target' : ''}`}
+        className={`redaction-box redaction-box--${box.sensitivity.toLowerCase()} ${box.id === selectedBoxId ? 'redaction-box--selected' : ''} ${snapIndicator?.id === box.id && box.id !== selectedBoxId ? 'redaction-box--snap-target' : ''}`}
         style={{
           left: `${box.x * 100}%`,
           top: `${box.y * 100}%`,
